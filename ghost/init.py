@@ -176,6 +176,41 @@ def walk_and_modify_json(base_dir, file_path, file):
 
 
 # INITIALIZATION
+GHOST_RUNTIME_LAYOUT = ("logs", "runs", "context")
+
+
+def ensure_ghost_layout(path):
+    """Create the .ghost/ runtime layout: state.json, logs/, runs/, context/."""
+    ghost_dir = os.path.join(path, ".ghost")
+    for sub in GHOST_RUNTIME_LAYOUT:
+        os.makedirs(os.path.join(ghost_dir, sub), exist_ok=True)
+
+    state_path = os.path.join(ghost_dir, "state.json")
+    if not os.path.exists(state_path):
+        with open(state_path, "w", encoding="utf-8") as f:
+            json.dump({"version": 1}, f, indent=4)
+
+    return ghost_dir
+
+
+def ensure_gitignore(path):
+    """Ensure .ghost/ and .env are gitignored, without touching other entries."""
+    gitignore = os.path.join(path, ".gitignore")
+    lines = []
+    if os.path.exists(gitignore):
+        with open(gitignore, "r", encoding="utf-8") as f:
+            lines = f.read().splitlines()
+
+    missing = [entry for entry in (".ghost/", ".env") if entry not in lines]
+    if missing:
+        with open(gitignore, "a", encoding="utf-8") as f:
+            if lines and lines[-1].strip():
+                f.write("\n")
+            f.write("\n# Ghost runtime\n" + "\n".join(missing) + "\n")
+
+    return gitignore
+
+
 def ghost_init(path=os.getcwd()):
     spinner = GhostSpinner("Initializing Ghost", style=SpinnerStyle.DOTS, color=Colors.MAGENTA)
     spinner.start()
@@ -209,10 +244,11 @@ debounce_seconds = 15
             f.write(text)
         Console.success("Created ghost.toml")
 
-        ghost_dir = f"{path}/.ghost"
-        if not os.path.exists(ghost_dir):
-            os.mkdir(ghost_dir)
-            Console.success("Created .ghost/ directory")
+        ghost_dir = ensure_ghost_layout(path)
+        Console.success("Created .ghost/ runtime layout")
+
+        ensure_gitignore(path)
+        Console.success("Ensured .ghost/ and .env are gitignored")
 
         walk_and_generate_json(path)
         Console.success("Generated context.json")
