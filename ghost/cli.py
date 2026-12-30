@@ -299,11 +299,12 @@ def init(path: str, provider: str, model: Optional[str], framework: str):
             spinner.fail(f"Failed to create config: {e}")
             raise SystemExit(1)
 
-    # Create .ghost directory
-    ghost_dir = target_path / GHOST_DIR
-    if not ghost_dir.exists():
-        ghost_dir.mkdir()
-        Console.success(f"Created {GHOST_DIR}/ directory")
+    # Create .ghost runtime layout and gitignore entries
+    from ghost.init import ensure_ghost_layout, ensure_gitignore
+
+    ensure_ghost_layout(str(target_path))
+    ensure_gitignore(str(target_path))
+    Console.success(f"Created {GHOST_DIR}/ runtime layout")
 
     # Scan project and generate context
     with GhostSpinner(

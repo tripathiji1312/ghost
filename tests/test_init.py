@@ -1,6 +1,14 @@
 import ast
+import json
 
-from ghost.init import CodeAnalyzer, add_parent_links, analyze_file
+from ghost.init import (
+    CodeAnalyzer,
+    add_parent_links,
+    analyze_file,
+    ensure_ghost_layout,
+    ensure_gitignore,
+    ghost_init,
+)
 
 
 class TestCodeAnalyzer:
@@ -92,3 +100,37 @@ class Handler:
         py_file.write_text("def foo(:\n    pass\n")
         result = analyze_file(str(py_file))
         assert result is None
+
+
+class TestGhostLayout:
+    def test_ghost_init_creates_runtime_layout(self, tmp_path):
+        ghost_init(str(tmp_path))
+        ghost_dir = tmp_path / ".ghost"
+        assert (ghost_dir / "state.json").is_file()
+        assert (ghost_dir / "logs").is_dir()
+        assert (ghost_dir / "runs").is_dir()
+        assert (ghost_dir / "context").is_dir()
+
+    def test_state_json_is_valid_and_preserved(self, tmp_path):
+        ensure_ghost_layout(str(tmp_path))
+        state_path = tmp_path / ".ghost" / "state.json"
+        assert json.loads(state_path.read_text()) == {"version": 1}
+
+        state_path.write_text('{"custom": true}')
+        ensure_ghost_layout(str(tmp_path))
+        assert json.loads(state_path.read_text()) == {"custom": True}
+
+    def test_gitignore_gets_ghost_and_env_entries(self, tmp_path):
+        ensure_gitignore(str(tmp_path))
+        lines = (tmp_path / ".gitignore").read_text().splitlines()
+        assert ".ghost/" in lines
+        assert ".env" in lines
+
+    def test_gitignore_preserves_existing_entries_and_avoids_duplicates(self, tmp_path):
+        gitignore = tmp_path / ".gitignore"
+        gitignore.write_text("build/\n.env\n")
+        ensure_gitignore(str(tmp_path))
+        lines = gitignore.read_text().splitlines()
+        assert "build/" in lines
+        assert ".ghost/" in lines
+        assert lines.count(".env") == 1
